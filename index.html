@@ -1294,6 +1294,17 @@ body::after{display:none!important;background:none!important}
 .pz-av .pa{height:100%;width:auto;font-size:0}
 .pz-av{font-size:0}
 </style>
+<style>.t10-row .rank-del{flex:0 0 auto;background:#c0392b;color:#fff;border:0;border-radius:8px;padding:4px 9px;cursor:pointer;font-size:1.1rem;position:relative;z-index:2}</style>
+<style>
+/* 순위 이름 밀림 수정 */
+.t10-rk{flex:0 0 auto}
+.t10-em{flex:0 0 auto;width:auto!important;min-width:64px;display:flex;align-items:center;justify-content:center}
+.t10-em img{width:auto;max-width:96px;height:60px;object-fit:contain;display:block}
+.t10-row.g1 .t10-em img,.t10-row.g2 .t10-em img,.t10-row.g3 .t10-em img{height:72px;max-width:96px}
+.t10-nm{flex:1 1 0;min-width:0;position:static}
+.t10-sc,.t10-sc2{flex:0 0 auto;margin-left:auto}
+.t10-row.g1 .t10-rk.medal,.t10-row.g2 .t10-rk.medal,.t10-row.g3 .t10-rk.medal{min-width:64px}
+</style>
 </head>
 <body>
 
@@ -5554,6 +5565,26 @@ window.HIDDEN_SCENE_IMGS = {
     return (a && a.equipped != null && Array.isArray(a.owned) && a.owned.includes(a.equipped) && AV_IMGS[a.equipped]) ? a.equipped : null;
   }
   window.__eqOf = eqOf;
+  const MASTER_UID = 'CWFI2O4mw5WtdfCaqHbTa3KRnVs1';
+  function isMasterAdmin() { return !!(typeof CloudSync !== 'undefined' && CloudSync.uid === MASTER_UID); }
+  document.addEventListener('click', async function (e) {
+    const btn = e.target.closest && e.target.closest('.rank-del');
+    if (!btn || !isMasterAdmin()) return;
+    e.stopPropagation();
+    const cid = btn.dataset.cid, nm = btn.dataset.nm || '';
+    if (!confirm(nm + ' 학생을 순위에서 삭제할까요? (되돌릴 수 없어요)')) return;
+    btn.disabled = true;
+    try {
+      await CloudSync.db.collection('players').doc(cid).delete();
+      try { await CloudSync.db.collection('playerPrivate').doc(cid).delete(); } catch (err) { console.warn(err); }
+      delete CloudSync.cache[cid];
+      renderRankingView();
+    } catch (err) {
+      btn.disabled = false;
+      alert('삭제하지 못했어요: ' + (err && err.message ? err.message : err));
+    }
+  }, true);
+
   function renderTop10(rows, meId, mode) {
     const st = avState(getCurrentPlayer());
     const medal = ['🥇', '🥈', '🥉'];
@@ -5568,7 +5599,7 @@ window.HIDDEN_SCENE_IMGS = {
       const sc = mode === 'game'
         ? `<span class="t10-sc2"><span><small>원점수</small><b class="raw">${Number(r.rawScore).toLocaleString()}</b></span><span><small>아레나 점수</small><b>${Number(r.arenaScore).toLocaleString()}</b></span></span>`
         : `<span class="t10-sc">${r.totalScore.toLocaleString()}</span>`;
-      h += `<div class="t10-row${i < 3 ? ' g' + (i + 1) : ''}${me ? ' me' : ''}">${rk}<span class="t10-em">${face}</span><span class="t10-nm">${escapeHtml(r.player.name)}</span>${sc}</div>`;
+      h += `<div class="t10-row${i < 3 ? ' g' + (i + 1) : ''}${me ? ' me' : ''}">${rk}<span class="t10-em">${face}</span><span class="t10-nm">${escapeHtml(r.player.name)}</span>${sc}${(isMasterAdmin() && String(r.player.id).startsWith('cloud_')) ? `<button type="button" class="rank-del" data-cid="${String(r.player.id).slice(6)}" data-nm="${escapeHtml(r.player.name)}" title="순위에서 삭제">🗑</button>` : ''}</div>`;
     }
     return `<div class="t10">${h}</div>`;
   }
